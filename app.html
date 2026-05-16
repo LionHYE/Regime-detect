@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Regime Detect</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #0f1117;
+    color: #e2e8f0;
+    min-height: 100vh;
+    padding: 24px;
+  }
+
+  h1 { font-size: 1.4rem; font-weight: 700; color: #f8fafc; margin-bottom: 24px; letter-spacing: .03em; }
+  h2 { font-size: .85rem; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 12px; }
+
+  .layout { display: grid; grid-template-columns: 320px 1fr; gap: 20px; max-width: 1400px; }
+
+  .panel {
+    background: #1e2130;
+    border: 1px solid #2d3148;
+    border-radius: 12px;
+    padding: 20px;
+  }
+
+  .section { margin-bottom: 24px; }
+  .section:last-child { margin-bottom: 0; }
+
+  label { display: block; font-size: .8rem; color: #94a3b8; margin-bottom: 4px; }
+
+  input[type=text], input[type=date], select {
+    width: 100%;
+    background: #0f1117;
+    border: 1px solid #2d3148;
+    border-radius: 6px;
+    color: #e2e8f0;
+    padding: 7px 10px;
+    font-size: .85rem;
+    outline: none;
+    transition: border-color .15s;
+  }
+  input:focus, select:focus { border-color: #6366f1; }
+
+  .tag-input-wrapper {
+    background: #0f1117;
+    border: 1px solid #2d3148;
+    border-radius: 6px;
+    padding: 6px 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    cursor: text;
+    min-height: 38px;
+    transition: border-color .15s;
+  }
+  .tag-input-wrapper:focus-within { border-color: #6366f1; }
+  .tag {
+    background: #312e81;
+    color: #a5b4fc;
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: .78rem;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .tag-del { cursor: pointer; opacity: .6; font-size: .9rem; line-height: 1; }
+  .tag-del:hover { opacity: 1; }
+  .tag-input-wrapper input {
+    border: none;
+    background: transparent;
+    outline: none;
+    color: #e2e8f0;
+    font-size: .85rem;
+    flex: 1;
+    min-width: 60px;
+    padding: 2px 0;
+  }
+
+  .checkbox-group { display: flex; flex-direction: column; gap: 8px; }
+  .checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: .85rem;
+    cursor: pointer;
+    padding: 7px 10px;
+    border-radius: 6px;
+    border: 1px solid #2d3148;
+    transition: border-color .15s, background .15s;
+    user-select: none;
+  }
+  .checkbox-row:hover { border-color: #6366f1; background: #12141f; }
+  .checkbox-row input[type=checkbox] { accent-color: #6366f1; width: 15px; height: 15px; cursor: pointer; }
+  .badge {
+    margin-left: auto;
+    font-size: .7rem;
+    padding: 1px 6px;
+    border-radius: 99px;
+    font-weight: 600;
+  }
+  .badge-ok  { background: #14532d; color: #86efac; }
+  .badge-no  { background: #3b1c1c; color: #fca5a5; }
+
+  .label-grid { display: flex; flex-direction: column; gap: 6px; }
+  .label-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: .83rem;
+    cursor: pointer;
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid #2d3148;
+    transition: border-color .15s, background .15s;
+    user-select: none;
+  }
+  .label-row:hover { border-color: #6366f1; background: #12141f; }
+  .label-row input[type=checkbox] { accent-color: #6366f1; width: 14px; height: 14px; cursor: pointer; }
+  .label-desc { font-size: .72rem; color: #64748b; margin-left: auto; }
+
+  .btn {
+    width: 100%;
+    padding: 9px;
+    border: none;
+    border-radius: 8px;
+    font-size: .88rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity .15s, transform .1s;
+  }
+  .btn:active { transform: scale(.98); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-primary   { background: #6366f1; color: #fff; }
+  .btn-secondary { background: #1e293b; color: #94a3b8; border: 1px solid #2d3148; }
+  .btn-primary:hover:not(:disabled)   { background: #4f46e5; }
+  .btn-secondary:hover:not(:disabled) { background: #1e3a5f; }
+
+  .status {
+    font-size: .78rem;
+    padding: 7px 10px;
+    border-radius: 6px;
+    margin-top: 8px;
+    display: none;
+  }
+  .status.show { display: block; }
+  .status.info { background: #1e3a5f; color: #93c5fd; }
+  .status.ok   { background: #14532d; color: #86efac; }
+  .status.err  { background: #3b1c1c; color: #fca5a5; white-space: pre-wrap; font-family: monospace; font-size: .72rem; }
+
+  .chart-area { display: flex; flex-direction: column; gap: 20px; }
+  .chart-card {
+    background: #1e2130;
+    border: 1px solid #2d3148;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .chart-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid #2d3148;
+    font-size: .85rem;
+    font-weight: 600;
+    color: #c7d2fe;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .chart-card img { width: 100%; display: block; }
+
+  .stats-table { width: 100%; border-collapse: collapse; font-size: .78rem; margin-top: 10px; }
+  .stats-table th {
+    text-align: left;
+    padding: 6px 10px;
+    color: #64748b;
+    font-weight: 600;
+    border-bottom: 1px solid #2d3148;
+    text-transform: uppercase;
+    font-size: .7rem;
+    letter-spacing: .06em;
+  }
+  .stats-table td { padding: 5px 10px; border-bottom: 1px solid #1a1f30; color: #cbd5e1; }
+  .stats-table tr:last-child td { border-bottom: none; }
+
+  .stats-block {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+    align-items: start;
+    padding: 0 12px 14px;
+  }
+  .dist-canvas-wrap { flex-shrink: 0; }
+  .dist-canvas-wrap canvas { display: block; border-radius: 6px; background: #0f1117; }
+
+  .divider { border: none; border-top: 1px solid #2d3148; margin: 16px 0; }
+
+  .spinner {
+    display: inline-block;
+    width: 14px; height: 14px;
+    border: 2px solid rgba(255,255,255,.2);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 300px;
+    color: #475569;
+    font-size: .9rem;
+    gap: 8px;
+  }
+  .empty-icon { font-size: 2.5rem; }
+</style>
+</head>
+<body>
+
+<h1>Regime Detect</h1>
+
+<div class="layout">
+
+  <!-- ── LEFT PANEL ── -->
+  <div style="display:flex;flex-direction:column;gap:16px;">
+
+    <!-- STEP 1: FETCH DATA -->
+    <div class="panel">
+      <h2>① 下載資料</h2>
+
+      <div class="section">
+        <label>標的（輸入後按 Enter 新增）</label>
+        <div class="tag-input-wrapper" id="symbolsWrapper">
+          <input id="symbolInput" placeholder="BTC, SOL, ETH …" autocomplete="off">
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;" class="section">
+        <div>
+          <label>Timeframe</label>
+          <select id="timeframe">
+            <option value="1d" selected>1d</option>
+            <option value="4h">4h</option>
+            <option value="1h">1h</option>
+          </select>
+        </div>
+        <div>
+          <label>Category</label>
+          <select id="category">
+            <option value="linear" selected>linear (perp)</option>
+            <option value="spot">spot</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;" class="section">
+        <div>
+          <label>Start Date</label>
+          <input type="date" id="startDate" value="2022-01-01">
+        </div>
+        <div>
+          <label>End Date</label>
+          <input type="date" id="endDate">
+        </div>
+      </div>
+
+      <button class="btn btn-primary" id="fetchBtn" onclick="fetchData()">下載 Bybit 資料</button>
+      <div class="status" id="fetchStatus"></div>
+    </div>
+
+    <!-- STEP 2: INPUTS -->
+    <div class="panel">
+      <h2>② 輸入數據</h2>
+      <div class="checkbox-group" id="inputChecks">
+        <label class="checkbox-row">
+          <input type="checkbox" id="chk_ohlcv" checked disabled>
+          OHLCV (kline)
+          <span class="badge" id="badge_ohlcv">–</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="chk_funding" checked>
+          Funding Rate
+          <span class="badge" id="badge_funding">–</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="chk_oi" checked>
+          Open Interest
+          <span class="badge" id="badge_oi">–</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="chk_orderbook">
+          Order Book
+          <span class="badge" id="badge_orderbook">–</span>
+        </label>
+      </div>
+      <div style="margin-top:10px;">
+        <label>Reference Symbol</label>
+        <input type="text" id="refSymbol" value="BTC" placeholder="BTC">
+      </div>
+      <div style="margin-top:10px;">
+        <label>Chart Symbol</label>
+        <input type="text" id="chartSymbol" value="BTC" placeholder="BTC">
+      </div>
+    </div>
+
+    <!-- STEP 3: LABELS -->
+    <div class="panel">
+      <h2>③ Regime 項目</h2>
+      <div class="label-grid">
+        <label class="label-row">
+          <input type="checkbox" name="label" value="trend_regime" checked>
+          trend_regime
+          <span class="label-desc">Bull / Bear / Sideways</span>
+        </label>
+        <label class="label-row">
+          <input type="checkbox" name="label" value="trend_strength_bucket">
+          trend_strength_bucket
+          <span class="label-desc">Low / Medium / High</span>
+        </label>
+        <label class="label-row">
+          <input type="checkbox" name="label" value="vol_level">
+          vol_level
+          <span class="label-desc">Low / Normal / High Vol</span>
+        </label>
+        <label class="label-row">
+          <input type="checkbox" name="label" value="vol_regime">
+          vol_regime
+          <span class="label-desc">Expansion / Neutral / Compression</span>
+        </label>
+        <label class="label-row">
+          <input type="checkbox" name="label" value="liquidity_regime">
+          liquidity_regime
+          <span class="label-desc">High / Normal / Low Liquidity</span>
+        </label>
+        <label class="label-row">
+          <input type="checkbox" name="label" value="funding_level">
+          funding_level
+          <span class="label-desc">High / Neutral / Negative Funding</span>
+        </label>
+        <label class="label-row">
+          <input type="checkbox" name="label" value="leverage_crowding">
+          leverage_crowding
+          <span class="label-desc">Crowded Long / Neutral / Short</span>
+        </label>
+        <label class="label-row">
+          <input type="checkbox" name="label" value="breadth_regime" checked>
+          breadth_regime
+          <span class="label-desc">Risk-On / BTC-led / Alt Season …</span>
+        </label>
+      </div>
+
+      <hr class="divider">
+      <button class="btn btn-primary" id="runBtn" onclick="runRegime()">執行 Regime 分析</button>
+      <div class="status" id="runStatus"></div>
+    </div>
+
+  </div>
+
+  <!-- ── RIGHT PANEL ── -->
+  <div class="chart-area" id="chartArea">
+    <div class="empty-state">
+      <div class="empty-icon">📊</div>
+      <div>執行 Regime 分析後圖表會顯示在這裡</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── Tag input ──────────────────────────────────────────────────
+const DEFAULT_SYMBOLS = ["BTC", "SOL", "ETH", "SUI", "ARB", "POL", "OP"];
+const wrapper = document.getElementById("symbolsWrapper");
+const symInput = document.getElementById("symbolInput");
+let symbols = [...DEFAULT_SYMBOLS];
+
+function renderTags() {
+  wrapper.querySelectorAll(".tag").forEach(t => t.remove());
+  symbols.forEach((s, i) => {
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.innerHTML = `${s}<span class="tag-del" data-i="${i}">×</span>`;
+    wrapper.insertBefore(tag, symInput);
+  });
+}
+wrapper.addEventListener("click", () => symInput.focus());
+wrapper.addEventListener("click", e => {
+  if (e.target.classList.contains("tag-del")) {
+    symbols.splice(+e.target.dataset.i, 1);
+    renderTags();
+  }
+});
+symInput.addEventListener("keydown", e => {
+  if (["Enter", ",", " "].includes(e.key)) {
+    e.preventDefault();
+    const v = symInput.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (v && !symbols.includes(v)) { symbols.push(v); renderTags(); }
+    symInput.value = "";
+  }
+  if (e.key === "Backspace" && !symInput.value && symbols.length) {
+    symbols.pop(); renderTags();
+  }
+});
+renderTags();
+
+// ── Status helpers ─────────────────────────────────────────────
+function setStatus(id, type, msg) {
+  const el = document.getElementById(id);
+  el.className = `status show ${type}`;
+  el.innerHTML = msg;
+}
+function clearStatus(id) {
+  const el = document.getElementById(id);
+  el.className = "status";
+  el.innerHTML = "";
+}
+
+// ── Badge refresh ──────────────────────────────────────────────
+async function refreshBadges() {
+  try {
+    const res = await fetch("/api/data-files");
+    const data = await res.json();
+    const map = { ohlcv: "badge_ohlcv", funding: "badge_funding", oi: "badge_oi", orderbook: "badge_orderbook" };
+    const keyMap = { ohlcv: "ohlcv", funding: "funding", oi: "open_interest", orderbook: "orderbook" };
+    for (const [k, badgeId] of Object.entries(map)) {
+      const el = document.getElementById(badgeId);
+      const ok = data[keyMap[k]];
+      el.textContent = ok ? "✓" : "✗";
+      el.className = "badge " + (ok ? "badge-ok" : "badge-no");
+    }
+  } catch {}
+}
+refreshBadges();
+
+// ── Fetch data ─────────────────────────────────────────────────
+async function fetchData() {
+  const btn = document.getElementById("fetchBtn");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>下載中…';
+  setStatus("fetchStatus", "info", "正在向 Bybit 請求資料，請稍候…");
+
+  const body = {
+    symbols,
+    timeframe: document.getElementById("timeframe").value,
+    start_date: document.getElementById("startDate").value,
+    end_date: document.getElementById("endDate").value || null,
+    category: document.getElementById("category").value,
+  };
+
+  try {
+    const res = await fetch("/api/fetch", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(body) });
+    const data = await res.json();
+    if (data.ok) {
+      setStatus("fetchStatus", "ok", "✓ 資料下載完成");
+      refreshBadges();
+    } else {
+      setStatus("fetchStatus", "err", data.error);
+    }
+  } catch (e) {
+    setStatus("fetchStatus", "err", String(e));
+  }
+  btn.disabled = false;
+  btn.innerHTML = "下載 Bybit 資料";
+}
+
+// ── Colour palette (must match export.py _BAND_COLOURS) ────────
+const BAND_COLOURS = [
+  "#2196F3","#F44336","#4CAF50","#FF9800",
+  "#9C27B0","#00BCD4","#FFEB3B","#795548",
+];
+
+// ── Draw duration distribution histogram on a canvas ───────────
+// canvas has already been scaled by DPR via ctx.scale — draw in CSS px.
+function drawDistChart(canvas, colStats) {
+  const DPR = window.devicePixelRatio || 1;
+  const W   = canvas.width  / DPR;   // logical width  (CSS px)
+  const H   = canvas.height / DPR;   // logical height (CSS px)
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, W, H);
+
+  const labels      = Object.keys(colStats);
+  const colourMap   = {};
+  const sortedLabels = [...labels].sort();
+  sortedLabels.forEach((l, i) => { colourMap[l] = BAND_COLOURS[i % BAND_COLOURS.length]; });
+
+  // collect all durations to find global max for binning
+  const allDur = labels.flatMap(l => colStats[l].durations || []);
+  if (!allDur.length) return;
+
+  const maxDur   = Math.max(...allDur);
+  const numBins  = Math.min(20, Math.max(5, Math.ceil(maxDur / 2)));
+  const binWidth = maxDur / numBins;
+
+  // build per-label histograms
+  const hists = {};
+  labels.forEach(lbl => {
+    const bins = new Array(numBins).fill(0);
+    (colStats[lbl].durations || []).forEach(d => {
+      const bi = Math.min(Math.floor(d / binWidth), numBins - 1);
+      bins[bi]++;
+    });
+    hists[lbl] = bins;
+  });
+
+  const maxCount = Math.max(...Object.values(hists).flatMap(b => b));
+  if (!maxCount) return;
+
+  // layout
+  const PAD = { top: 14, right: 14, bottom: 28, left: 32 };
+  const plotW = W - PAD.left - PAD.right;
+  const plotH = H - PAD.top  - PAD.bottom;
+
+  // grid lines + y-axis
+  ctx.strokeStyle = "#2d3148";
+  ctx.lineWidth   = 0.5;
+  const yTicks = 4;
+  ctx.fillStyle    = "#475569";
+  ctx.font         = "10px sans-serif";
+  ctx.textAlign    = "right";
+  ctx.textBaseline = "middle";
+  for (let i = 0; i <= yTicks; i++) {
+    const val = Math.round(maxCount * i / yTicks);
+    const y   = PAD.top + plotH * (1 - i / yTicks);
+    ctx.beginPath();
+    ctx.moveTo(PAD.left, y);
+    ctx.lineTo(PAD.left + plotW, y);
+    ctx.stroke();
+    ctx.fillText(val, PAD.left - 4, y);
+  }
+
+  // bars (layered, semi-transparent)
+  const barW   = plotW / numBins;
+  labels.forEach(lbl => {
+    const colour = colourMap[lbl];
+    ctx.fillStyle = colour + "99";  // ~60% opacity
+    hists[lbl].forEach((count, bi) => {
+      if (!count) return;
+      const x = PAD.left + bi * barW;
+      const h = (count / maxCount) * plotH;
+      const y = PAD.top  + plotH - h;
+      ctx.fillRect(x + 1, y, barW - 2, h);
+    });
+  });
+
+  // x-axis labels (bin edges, sparse)
+  ctx.fillStyle    = "#475569";
+  ctx.font         = "10px sans-serif";
+  ctx.textAlign    = "center";
+  ctx.textBaseline = "top";
+  const step = Math.max(1, Math.floor(numBins / 5));
+  for (let bi = 0; bi <= numBins; bi += step) {
+    const val = Math.round(bi * binWidth);
+    const x   = PAD.left + bi * barW;
+    ctx.fillText(val + "d", x, PAD.top + plotH + 4);
+  }
+
+  // x-axis title
+  ctx.fillStyle  = "#64748b";
+  ctx.textAlign  = "center";
+  ctx.font       = "9px sans-serif";
+  ctx.fillText("Duration (bars)", PAD.left + plotW / 2, H - 4);
+}
+
+// ── Run regime ─────────────────────────────────────────────────
+async function runRegime() {
+  const labelCols = [...document.querySelectorAll("input[name=label]:checked")].map(el => el.value);
+  if (!labelCols.length) { setStatus("runStatus", "err", "請至少勾選一個 Regime 項目"); return; }
+
+  const btn = document.getElementById("runBtn");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>計算中…';
+  setStatus("runStatus", "info", "正在執行 Regime 分析…");
+  document.getElementById("chartArea").innerHTML = '<div class="empty-state"><div class="spinner" style="width:32px;height:32px;border-width:3px;"></div><div>計算中，請稍候…</div></div>';
+
+  const body = {
+    reference_symbol:  document.getElementById("refSymbol").value.trim() || "BTC",
+    chart_symbol:      document.getElementById("chartSymbol").value.trim() || "BTC",
+    label_columns:     labelCols,
+    use_funding:       document.getElementById("chk_funding").checked,
+    use_open_interest: document.getElementById("chk_oi").checked,
+    use_orderbook:     document.getElementById("chk_orderbook").checked,
+  };
+
+  try {
+    const res = await fetch("/api/run", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(body) });
+    const data = await res.json();
+
+    if (!data.ok) {
+      setStatus("runStatus", "err", data.error);
+      document.getElementById("chartArea").innerHTML = '<div class="empty-state"><div class="empty-icon">⚠️</div><div>發生錯誤，請查看左側訊息</div></div>';
+      return;
+    }
+
+    setStatus("runStatus", "ok", `✓ 完成，已輸出 ${Object.keys(data.charts).length} 張圖表`);
+
+    // render charts
+    const area = document.getElementById("chartArea");
+    area.innerHTML = "";
+
+    for (const col of labelCols) {
+      if (!data.charts[col]) continue;
+      const card = document.createElement("div");
+      card.className = "chart-card";
+
+      // header
+      const hdr = document.createElement("div");
+      hdr.className = "chart-header";
+      hdr.innerHTML = `<span>${col}</span>`;
+      card.appendChild(hdr);
+
+      // image
+      const img = document.createElement("img");
+      img.src = "data:image/png;base64," + data.charts[col];
+      card.appendChild(img);
+
+      // stats block: table + distribution chart
+      const colStats = data.stats?.[col];
+      if (colStats && Object.keys(colStats).length) {
+        const sortedLabels = Object.keys(colStats).sort();
+        const colourMap = {};
+        sortedLabels.forEach((l, i) => { colourMap[l] = BAND_COLOURS[i % BAND_COLOURS.length]; });
+
+        const block = document.createElement("div");
+        block.className = "stats-block";
+
+        // ── left: summary table ──
+        const tbl = document.createElement("table");
+        tbl.className = "stats-table";
+        tbl.innerHTML = `<tr>
+          <th>Label</th><th>Coverage</th><th>Avg Dur</th><th>Median</th><th>Max</th><th>Episodes</th><th>Switch/Bar</th>
+        </tr>` + Object.entries(colStats).map(([lbl, s]) => {
+          const durs   = s.durations || [];
+          const sorted = [...durs].sort((a, b) => a - b);
+          const median = sorted.length
+            ? sorted.length % 2 === 0
+              ? ((sorted[sorted.length/2 - 1] + sorted[sorted.length/2]) / 2).toFixed(1)
+              : sorted[Math.floor(sorted.length/2)].toFixed(1)
+            : "–";
+          const maxDur = durs.length ? Math.max(...durs) : "–";
+          const dot    = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${colourMap[lbl] || '#888'};margin-right:5px;vertical-align:middle;"></span>`;
+          return `<tr>
+            <td>${dot}${lbl}</td>
+            <td>${(s.coverage_ratio * 100).toFixed(1)}%</td>
+            <td>${s.avg_duration_bars.toFixed(1)}d</td>
+            <td>${median}d</td>
+            <td>${maxDur}d</td>
+            <td>${s.n_episodes}</td>
+            <td>${s.switch_freq_per_bar.toFixed(4)}</td>
+          </tr>`;
+        }).join("");
+        block.appendChild(tbl);
+
+        // ── right: canvas histogram ──
+        const DPR = window.devicePixelRatio || 1;
+        const CW  = 260, CH = 160;
+        const wrap = document.createElement("div");
+        wrap.className = "dist-canvas-wrap";
+        const canvas = document.createElement("canvas");
+        canvas.width  = CW * DPR;
+        canvas.height = CH * DPR;
+        canvas.style.width  = CW + "px";
+        canvas.style.height = CH + "px";
+        const ctx = canvas.getContext("2d");
+        ctx.scale(DPR, DPR);
+
+        // legend above chart
+        const leg = document.createElement("div");
+        leg.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;";
+        sortedLabels.forEach(l => {
+          leg.innerHTML += `<span style="font-size:.7rem;color:#cbd5e1;display:flex;align-items:center;gap:3px;">
+            <span style="width:10px;height:10px;border-radius:2px;background:${colourMap[l]};display:inline-block;"></span>${l}
+          </span>`;
+        });
+
+        wrap.appendChild(leg);
+        wrap.appendChild(canvas);
+        block.appendChild(wrap);
+        card.appendChild(block);
+
+        // draw after DOM insertion (needs layout)
+        requestAnimationFrame(() => drawDistChart(canvas, colStats));
+      }
+
+      area.appendChild(card);
+    }
+
+  } catch (e) {
+    setStatus("runStatus", "err", String(e));
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = "執行 Regime 分析";
+}
+</script>
+</body>
+</html>
